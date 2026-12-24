@@ -30,7 +30,7 @@ function bindKeys(game) {
   window.addEventListener('blur', () => { down.clear(); update(); });
 }
 
-// Load the unmodified published game. No credentials, cloud namespace or script proxy.
+// Load the published game with Vietnamese text. No credentials, cloud namespace or script proxy.
 (async () => {
   const canvas = document.querySelector('#game');
   const status = document.querySelector('#status');
