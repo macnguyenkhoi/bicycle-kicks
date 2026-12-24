@@ -37,7 +37,7 @@ function bindKeys(game) {
   const url = name => new URL(name, document.baseURI).href;
   const fail = error => {
     status.hidden = false;
-    status.textContent = 'Bicycle Kicks could not load. Try a browser with WebGL 2 enabled.';
+    status.textContent = 'Không thể tải Bicycle Kicks. Hãy thử dùng trình duyệt đã bật WebGL 2.';
     console.error(error);
   };
   try {

@@ -15,3 +15,11 @@ This repository preserves the published Rive game file and includes its own smal
 ## Run locally
 
 Run `python3 -m http.server 8000` from this folder, then open `http://localhost:8000` in a modern WebGL 2 browser.
+
+## Hướng dẫn tiếng Việt
+
+Đây là fork của [leomarston/bicycle-kicks](https://github.com/leomarston/bicycle-kicks). Các file game `.riv` và runtime được giữ nguyên. Chỉ giao diện tải game, thông báo lỗi và mô tả trang được Việt hóa; chữ và các menu được vẽ trong game chưa được dịch.
+
+- Chạy `python3 -m http.server 8000` tại thư mục dự án, mở `http://localhost:8000` trên trình duyệt hỗ trợ WebGL 2.
+- Nếu game cung cấp các input tương ứng: A/D hoặc trái/phải để di chuyển, Shift để chạy; Space/W/lên, S/xuống, E/Enter và Esc kích hoạt các thao tác tương ứng của game.
+- Bản game phát hành gốc và giấy phép nằm tại các liên kết ở trên; MIT áp dụng cho Rive runtime, không phải toàn bộ game.
