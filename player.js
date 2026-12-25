@@ -30,7 +30,7 @@ function bindKeys(game) {
   window.addEventListener('blur', () => { down.clear(); update(); });
 }
 
-// Load the published game with Vietnamese text. No credentials, cloud namespace or script proxy.
+// Load the published game with Vietnamese text. Online play uses this site's own room server.
 (async () => {
   const canvas = document.querySelector('#game');
   const status = document.querySelector('#status');
@@ -43,6 +43,8 @@ function bindKeys(game) {
   try {
     rive.RuntimeLoader.setWasmUrl(url('rive.wasm'));
     rive.RuntimeLoader.setWasmFallbackUrl?.(url('rive_fallback.wasm'));
+    // server/rooms.py answers at /v1; without it the game still plays, just not online.
+    rive.RuntimeLoader.setCloud({url: location.origin, namespace: 'bicycle-kicks'});
     const file = new rive.RiveFile({src: url('bicycle-kicks.riv'), enableGPUCanvas: true});
     await file.init();
     const board = file.getInstance().defaultArtboard();
