@@ -57,3 +57,11 @@ python3 localization/build.py /tmp/original.riv bicycle-kicks.riv
 Font viết tay nhúng trong game (Caveat, giấy phép OFL) được bổ sung chữ có dấu và đổi tên thành Handwriting VN.
 
 `build.py` chỉ dùng được với đúng file gốc ở trên: các hằng số đầu file (`HEAP_BASE`, `UI_FUNCTIONS`, `OVERRIDES`, `LAYOUT`, `TOUCH`, `NODES`) phải dò lại nếu cập nhật bản game mới.
+
+## Pickleball đường phố
+
+`pickleball/` là biến thể pickleball, dùng chung nhân vật, shader và máy chủ phòng với game đá bóng.
+
+- Chơi tại chỗ: `python3 server/rooms.py --site . --namespace pickleball`, rồi mở `/pickleball/`.
+- `pickleball/build.py` trích `pickleball/assets/` từ `bicycle-kicks.riv`.
+- Test: `node pickleball/test/rules.mjs` (luật) và `node pickleball/test/online.mjs` (chơi trực tuyến).

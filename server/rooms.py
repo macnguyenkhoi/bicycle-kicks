@@ -529,10 +529,10 @@ class Hub:
         writer.write(f'HTTP/1.1 {status} -\r\nContent-Type: application/json\r\nContent-Length: {len(data)}\r\nCache-Control: no-store\r\n{cors}\r\n'.encode() + data)
 
     def static(self, writer, target):
-        """Local play only: the files of one flat folder."""
-        name = target.lstrip('/') or 'index.html'; file = self.site / name
-        found = re.fullmatch(r'[\w-][\w.-]*', name) and file.is_file(); data = file.read_bytes() if found else b'not found'
-        kind = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.png': 'image/png'}.get(file.suffix, 'application/octet-stream')
+        """Local play only: the files of the folder, never above it or hidden."""
+        name = target.lstrip('/'); name += 'index.html' if name[-1:] in ('', '/') else ''; file = self.site / name
+        found = re.fullmatch(r'[\w-][\w.-]*(/[\w-][\w.-]*)*', name) and file.is_file(); data = file.read_bytes() if found else b'not found'
+        kind = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png'}.get(file.suffix, 'application/octet-stream')
         writer.write(f'HTTP/1.1 {200 if found else 404} -\r\nContent-Type: {kind}\r\nContent-Length: {len(data)}\r\nCache-Control: no-cache\r\n\r\n'.encode() + data)
 
 
