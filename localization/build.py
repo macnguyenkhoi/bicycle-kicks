@@ -19,6 +19,10 @@ HEAP_BASE = 113152                      # __heap_base: end of static data plus t
 # because function 666 compares them with the status that function 562 returns.
 UI_FUNCTIONS = {499, 521, 523, 525, 562, 563, 564, 571, 573, 574, 582, 599, 637, 666}
 OVERRIDES = {('BACK', 666, 2): 'LÙI'}   # here BACK is a stick direction, not the menu button
+# Room for accents where two lines are stacked: the first number with the old value after the
+# code that uses the text gets the new value.
+LAYOUT = [('WINS!', 165, 150), ('WINS!', 190, 145), ('WINS!', 56, 72),   # sizes and half the line gap of the result banner
+          ('FREE PRACTICE', -7.2, -8.4), ('GOALS', 6, 7.4)]     # line positions in the free practice label
 CUE = ('PASS', 'ĐÂY')                   # speech bubble over a teammate asking for the ball
 NODES = ('QUICK PLAY', 'LOCAL 2P', 'ONLINE', 'TRAINING', 'FREE PRACTICE')   # the script finds these menu nodes by label
 
@@ -90,8 +94,7 @@ def translate_module(wasm, table):
     for _ in range(r.u()):
         assert r.u() == 0 and r.u8() == 0x41
         a = r.s(); assert r.u8() == 0x0b
-        n = r.u(); d = bytearray(r.b[r.p:r.p+n]); r.p += n
-        d.extend(bytes(-(a + len(d)) % 4)); segs.append((a, d))   # trailing zeros are left out of the file
+        n = r.u(); segs.append((a, bytes(r.b[r.p:r.p+n]))); r.p += n
     mem = bytearray(HEAP_BASE)
     for a, d in segs: mem[a:a+len(d)] = d
     # string objects: 20-byte header (…, class id 2, byte length), then UTF-16 text
@@ -122,24 +125,26 @@ def translate_module(wasm, table):
         elif kind == 1: r.u8(); f = r.u(); r.u(); f & 1 and r.u()
         elif kind == 2: f = r.u(); r.u(); f & 1 and r.u()
         else: r.p += 2
-    code = sec[10]; r = Reader(code); used = set(); heap = []; edits = []; bodies = []
+    code = sec[10]; r = Reader(code); used = set(); heap = []; edits = []; bodies = []; uses = {}
     for f in range(r.u()):
         n = r.u(); start = r.p; fn = f + imports; seen = {}; bodies.append((start, start + n))
         for at, size, v in constants(code, start, start + n):
             if v == HEAP_BASE: heap.append((at, size))
             elif v in found and fn in UI_FUNCTIONS:
-                text = found[v]; k = seen[text] = seen.get(text, -1) + 1; used.add(text)
+                text = found[v]; k = seen[text] = seen.get(text, -1) + 1; used.add(text); uses.setdefault(text, []).append(at)
                 edits.append((at, size, place(OVERRIDES.get((text, fn, k), table[text]))))
         r.p = start + n
-    # references from static tables
-    for a, d in segs:
-        for o in range(-a % 4, len(d) - 3, 4):
-            if a + o + 4 > 1024:
-                v = struct.unpack_from('<I', d, o)[0]
-                if v in found: used.add(found[v]); struct.pack_into('<I', d, o, place(table[found[v]]))
+    # references from static tables; read from memory because a segment leaves out the zero bytes at
+    # its ends, which can be part of an address
+    for p in range(1024, max(a + len(d) for a, d in segs), 4):
+        v = struct.unpack_from('<I', mem, p)[0]
+        if v in found: used.add(found[v]); segs.append((p, struct.pack('<I', place(table[found[v]]))))
     assert used == set(table), sorted(set(table) - used)
     base = HEAP_BASE + len(pool); base += -base % 16
     assert len(heap) >= 11
+    for text, old, new in LAYOUT:
+        at = uses[text][-1]; p = code.index(b'\x44' + struct.pack('<d', old), at); assert p - at < 400, text
+        code[p+1:p+9] = struct.pack('<d', new)
     todo = sorted(edits + [(at, size, base) for at, size in heap]); out = bytearray(uleb(len(bodies)))
     for start, end in bodies:           # a new address may need more bytes than the old one
         body = bytearray(); p = start
