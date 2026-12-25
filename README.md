@@ -31,8 +31,10 @@ Sửa `localization/vi.json` (chuỗi gốc tiếng Anh → tiếng Việt), r�
 
 ```sh
 pip install fonttools
-git show 2b6c2e6:bicycle-kicks.riv > /tmp/original.riv
+git show 499d2fa:bicycle-kicks.riv > /tmp/original.riv
 python3 localization/build.py /tmp/original.riv bicycle-kicks.riv
 ```
 
-Hai font viết tay nhúng trong game (Caveat và Kaushan Script, giấy phép OFL) được bổ sung chữ có dấu và đổi tên thành Handwriting VN và Brush VN.
+Font viết tay nhúng trong game (Caveat, giấy phép OFL) được bổ sung chữ có dấu và đổi tên thành Handwriting VN.
+
+`build.py` chỉ dùng được với đúng file gốc ở trên: các hằng số đầu file (`HEAP_BASE`, `UI_FUNCTIONS`, `OVERRIDES`) phải dò lại nếu cập nhật bản game mới.

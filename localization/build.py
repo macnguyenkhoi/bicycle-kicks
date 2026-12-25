@@ -13,10 +13,14 @@ sys.dont_write_bytecode = True
 from fonts import extend
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-HEAP_BASE = 101472                      # end of static memory in the original module
-UI_FUNCTIONS = {452, 454, 456, 457, 484, 486, 494, 511, 548, 577}   # functions that draw text
-OVERRIDES = {('BACK', 577, 1): 'LÙI'}   # here BACK is a stick direction, not the menu button
+# These values belong to the 10245131-byte original; look them up again for another release.
+HEAP_BASE = 113152                      # __heap_base: end of static data plus the 32 KiB stack
+# Functions that draw text. Offline, Saved, Saving and Loading are left out of vi.json
+# because function 666 compares them with the status that function 562 returns.
+UI_FUNCTIONS = {499, 521, 523, 525, 562, 563, 564, 571, 573, 574, 582, 599, 637, 666}
+OVERRIDES = {('BACK', 666, 2): 'LÙI'}   # here BACK is a stick direction, not the menu button
 CUE = ('PASS', 'ĐÂY')                   # speech bubble over a teammate asking for the ball
+NODES = ('QUICK PLAY', 'LOCAL 2P', 'ONLINE', 'TRAINING', 'FREE PRACTICE')   # the script finds these menu nodes by label
 
 def uleb(n):
     out = bytearray()
@@ -118,9 +122,9 @@ def translate_module(wasm, table):
         elif kind == 1: r.u8(); f = r.u(); r.u(); f & 1 and r.u()
         elif kind == 2: f = r.u(); r.u(); f & 1 and r.u()
         else: r.p += 2
-    code = sec[10]; r = Reader(code); used = set(); heap = []; edits = []
+    code = sec[10]; r = Reader(code); used = set(); heap = []; edits = []; bodies = []
     for f in range(r.u()):
-        n = r.u(); start = r.p; fn = f + imports; seen = {}
+        n = r.u(); start = r.p; fn = f + imports; seen = {}; bodies.append((start, start + n))
         for at, size, v in constants(code, start, start + n):
             if v == HEAP_BASE: heap.append((at, size))
             elif v in found and fn in UI_FUNCTIONS:
@@ -135,9 +139,14 @@ def translate_module(wasm, table):
                 if v in found: used.add(found[v]); struct.pack_into('<I', d, o, place(table[found[v]]))
     assert used == set(table), sorted(set(table) - used)
     base = HEAP_BASE + len(pool); base += -base % 16
-    for at, size, v in edits + [(at, size, base) for at, size in heap]:
-        raw = sleb(v); assert len(raw) == size; code[at:at+size] = raw
     assert len(heap) >= 11
+    todo = sorted(edits + [(at, size, base) for at, size in heap]); out = bytearray(uleb(len(bodies)))
+    for start, end in bodies:           # a new address may need more bytes than the old one
+        body = bytearray(); p = start
+        while todo and todo[0][0] < end:
+            at, size, v = todo.pop(0); body += code[p:at] + sleb(v); p = at + size
+        body += code[p:end]; out += uleb(len(body)) + body
+    assert not todo; sec[10][:] = out
     segs.append((HEAP_BASE, pool))
     sec[11][:] = uleb(len(segs)) + b''.join(b'\0A' + sleb(a) + b'\x0b' + uleb(len(d)) + d for a, d in segs)
     if 12 in sec: sec[12][:] = uleb(len(segs))
@@ -156,15 +165,17 @@ def replace_asset(riv, name, change):
 
 def main(src, dst):
     riv = open(src, 'rb').read(); table = json.load(open(os.path.join(HERE, 'vi.json'), encoding='utf-8'))
-    for name, family in (('Hand', 'Handwriting VN'), ('Brush', 'Brush VN')):
-        riv = replace_asset(riv, name, lambda d: extend(d, family))
+    riv = replace_asset(riv, 'Hand', lambda d: extend(d, 'Handwriting VN'))
     # script module: name, one more property, then the contents
     mark = b'\nscripts_as\xbf\x08\x01\x00\x6a\xd4\x01'; p = riv.index(mark) + len(mark)
     r = Reader(riv, p); n = r.u(); blob = riv[r.p:r.p+n]
     w = blob.index(b'\0asm'); new = blob[:w] + translate_module(blob[w:], table)
     riv = riv[:p] + uleb(len(new)) + new + riv[r.p+n:]
-    old, cue = (b'\x8c\x02' + uleb(len(t.encode())) + t.encode() + b'\x04\x04Pass' for t in CUE)
-    assert riv.count(old) == 1
-    open(dst, 'wb').write(riv.replace(old, cue))
+    renames = [[b'\x8c\x02' + uleb(len(t.encode())) + t.encode() + b'\x04\x04Pass' for t in CUE]]
+    renames += [[b'\x04' + uleb(len(t.encode())) + t.encode() + b'\x05\x00' for t in (label, table[label])] for label in NODES]
+    for old, new in renames:
+        assert riv.count(old) == 1, old
+        riv = riv.replace(old, new)
+    open(dst, 'wb').write(riv)
 
 if __name__ == '__main__': main(*sys.argv[1:3])
