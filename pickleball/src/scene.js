@@ -14,13 +14,16 @@ uniform vec4 uEye, uLens, uAngle, uFrame, uLight;`;
 
 const STREET_V = COMMON + `
 layout(location=0) in vec3 aPos; layout(location=1) in vec2 aUv; layout(location=2) in vec3 aNormal; layout(location=3) in float aExtra; layout(location=4) in vec4 aColor; layout(location=5) in uint aMat;
-uniform float uInk; uniform int uPass; uniform vec4 uMapS;
+uniform float uInk, uCheer; uniform int uPass; uniform vec4 uMapS;
 out vec3 vPos, vNormal; out vec2 vUv; out vec4 vColor; flat out int vMat; flat out float vExtra;` + PROJECT + `
 void main() {
   vec3 p = aPos, n = aNormal; int m = int(aMat); float t = uFrame.x;
   if (m == ${MAT.LEAF} || m == ${MAT.CLUMP}) { float w = sin(t * 1.3 + p.x * 0.7 + p.z * 0.45) * 0.5 + sin(t * 2.9 + p.x * 2.1 + p.y * 1.7) * 0.22; p += vec3(0.055, 0.02, 0.04) * w * smoothstep(1.5, 5.0, p.y); if (m == ${MAT.LEAF}) p += vec3(0.014) * sin(t * 5.0 + aExtra * 40.0 + aUv.x * 3.0); }
   if (m == ${MAT.FLAG}) { float k = aExtra > 1.5 ? aUv.y : 1.0 - aUv.y; p.z += sin(t * 3.4 + p.x * 2.3 + p.z) * 0.09 * k; p.y += sin(t * 2.0 + p.x * 1.1) * 0.03; }
   if (m == ${MAT.ATLAS} && aExtra > 2.5) p.x += sin(t * 3.1 + p.z * 5.0) * 0.07;
+  if (m == ${MAT.FOLK} && aExtra > 0.5) {                                            // spectators shift about, and jump and wave after a point
+    float ph = aExtra * 0.39; p.x += sin(t * 1.1 + ph) * 0.016 * aPos.y; p.z += sin(t * 0.83 + ph * 1.7) * 0.012 * aPos.y;
+    p.xz += vec2(0.7, 0.7) * sin(t * 6.5 + ph) * aUv.x * (0.03 + 0.07 * uCheer); p.y += sin(t * 9.0 + ph) * aUv.x * 0.03 * uCheer + abs(sin(t * 7.0 + ph)) * 0.16 * uCheer * step(0.4, fract(aExtra * 0.377)); }
   if (m == ${MAT.AWNING}) p.y += sin(t * 1.9 + p.z * 1.7) * 0.012;
   p += n * uInk; vPos = p; vNormal = n; vUv = aUv; vColor = aColor; vMat = m; vExtra = aExtra;
   if (uPass == 1) { vec2 q = (p.xz + vec2(1.56, 0.88) * p.y - uMapS.xy) * uMapS.zw; gl_Position = vec4(q, 1.0 - p.y / 9.0, 1.0); }            // sun map of the street
@@ -206,7 +209,7 @@ export async function createScene(canvas, {assets = 'assets/', fonts, low = fals
 
   const MAPS = [11, 0, 1 / 24, 1 / 68], bind = (unit, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); };
   const lens = {eye: [0, 0, 0.3, 0.954], proj: [1, 2, 12, 0], angle: [1, 0, 1, 0], frame: [0, 1, 1, 0], light: [0, 24, 8, -1]};
-  const useStreet = (pass, ink = 0, focus = 1) => { const p = P.street, u = p.u; gl.useProgram(p); gl.uniform4fv(u.uEye, lens.eye); gl.uniform4fv(u.uLens, lens.proj); gl.uniform4fv(u.uAngle, lens.angle); gl.uniform4fv(u.uFrame, lens.frame); gl.uniform4fv(u.uLight, lens.light); gl.uniform4fv(u.uMapS, MAPS); gl.uniform1i(u.uPass, pass); gl.uniform1f(u.uInk, ink); gl.uniform1f(u.uFocus, focus); gl.uniform2f(u.uCut, 1e3, 0); };
+  const useStreet = (pass, ink = 0, focus = 1) => { const p = P.street, u = p.u; gl.useProgram(p); gl.uniform4fv(u.uEye, lens.eye); gl.uniform4fv(u.uLens, lens.proj); gl.uniform4fv(u.uAngle, lens.angle); gl.uniform4fv(u.uFrame, lens.frame); gl.uniform4fv(u.uLight, lens.light); gl.uniform4fv(u.uMapS, MAPS); gl.uniform1i(u.uPass, pass); gl.uniform1f(u.uCheer, lens.cheer || 0); gl.uniform1f(u.uInk, ink); gl.uniform1f(u.uFocus, focus); gl.uniform2f(u.uCut, 1e3, 0); };
   const draw = (g, from, count) => { if (count <= 0) return; gl.bindVertexArray(g.a); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, from * 4); };
   { const u = P.street.u; gl.useProgram(P.street); gl.uniform1i(u.uAtlas, 0); gl.uniform1i(u.uSkyDay, 1); gl.uniform1i(u.uSkyNight, 2); gl.uniform1i(u.uKids, 3); gl.uniform1i(u.uStreetSun, 4); for (const k of ['paint', 'line']) { gl.useProgram(P[k]); const q = P[k].u; if (q._group_1_binding_0_fs) gl.uniform1i(q._group_1_binding_0_fs, 3); if (q.uStreetSun) gl.uniform1i(q.uStreetSun, 4); if (q.uMapS) gl.uniform4fv(q.uMapS, MAPS); } }
   gl.frontFace(gl.CCW);
@@ -219,7 +222,7 @@ export async function createScene(canvas, {assets = 'assets/', fonts, low = fals
   /** view: {x, z, pitch, yaw, dist, zoom, shift, time, night, menu}; kids: Float32Array of joints; order: ids to draw */
   function render(view, joints, order, marks, men, ball) {
     const asp = W / H; lens.eye = [view.x, view.z, Math.sin(view.pitch), Math.cos(view.pitch)]; lens.proj = [view.zoom / asp, view.zoom, view.dist, view.shift || 0]; lens.angle = [Math.cos(view.yaw), Math.sin(view.yaw), Math.cos(view.roll || 0), Math.sin(view.roll || 0)]; lens.frame = [view.time, W, H, view.night];
-    lens.light = [0, 24, 8, view.highlight ?? -1]; const night = view.night > 0.005;
+    lens.light = [0, 24, 8, view.highlight ?? -1]; lens.cheer = view.cheer || 0; const night = view.night > 0.005;
     lensData.set(lens.eye, 0); lensData.set(lens.proj, 4); lensData.set(lens.frame, 8); lensData.set([0, 0, 0, 0], 12); lensData.set(lens.angle, 16); lensData.set(lens.light, 20); lensData.set([ball[0], ball[1], ball[2], 0], 24);
     gl.bindBuffer(gl.UNIFORM_BUFFER, lensBuf); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, lensData); bones.set(joints); bones[1920] = 0; bones.set([28.71, 0, 4.06, 0, 0.994, -0.112, 1, 0], 2044); gl.bindBuffer(gl.UNIFORM_BUFFER, boneBuf); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, bones);
     const ids = new Uint32Array(16); order.forEach((k, i) => { ids[i] = k; ids[order.length + i] = k + 8; }); gl.bindBuffer(gl.ARRAY_BUFFER, crew.ids); gl.bufferSubData(gl.ARRAY_BUFFER, 0, ids);

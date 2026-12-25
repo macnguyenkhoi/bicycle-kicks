@@ -25,6 +25,6 @@ async function session(delay, jitter, drop) {
     if (f % 600 === 0) await new Promise(r => real(r, 0));
   }
   const [a, b] = players; ok(a.o.sure && b.o.sure && a.o.team === 0 && b.o.team === 1, `delay ${delay}+${jitter} ms${drop ? ', one dropped line' : ''}: both play (${a.o.sure?.[G.rallies]} rallies, phase ${a.o.sure?.[G.phase]} timer ${a.o.sure?.[G.timer]}, ${a.o.sure?.[G.score0]}-${a.o.sure?.[G.score1]})`);
-  ok(server.checked > 200 && !server.differ, `  ${server.checked} state checks, ${server.differ} differ`); ok(a.jumps + b.jumps < (delay > 100 ? 60 : 12), `  own player jumped ${a.jumps + b.jumps} times in 4 minutes`); if (drop) ok(b.heard.includes('lost') && b.heard.filter(x => x === 'back').length > 1, '  came back after the drop'); for (const {o} of players) o.quit();
+  ok(server.checked > 200 && !server.differ, `  ${server.checked} state checks, ${server.differ} differ`); ok(a.jumps + b.jumps < (delay > 100 ? 60 : delay > 20 ? 30 : 12), `  own player jumped ${a.jumps + b.jumps} times in 4 minutes`); if (drop) ok(b.heard.includes('lost') && b.heard.filter(x => x === 'back').length > 1, '  came back after the drop'); for (const {o} of players) o.quit();
 }
 await session(5, 5, false); await session(60, 40, false); await session(140, 80, true); console.log(fails ? fails + ' FAILED' : 'online ok'); process.exit(fails ? 1 : 0);

@@ -1,7 +1,9 @@
 // A Vietnamese street, built from code: tube houses, shop signs, power lines, trees, food carts.
 // Everything ends up in one mesh. Material numbers match the fragment shader in scene.js.
 
-export const MAT = {WALL: 0, BARK: 1, CLUMP: 2, LEAF: 3, GROUND: 4, GLASS: 5, TILE: 6, TIN: 7, AWNING: 8, ATLAS: 9, SKY: 10, PLAIN: 11, FLAG: 12, NET: 13, LAMP: 14, PAVE: 15, SHUTTER: 16, FAR: 17, BALL: 18, METAL: 19, STEAM: 20};
+import {village, crowd, BANNER} from './village.js';
+
+export const MAT = {WALL: 0, BARK: 1, CLUMP: 2, LEAF: 3, GROUND: 4, GLASS: 5, TILE: 6, TIN: 7, AWNING: 8, ATLAS: 9, SKY: 10, PLAIN: 11, FLAG: 12, NET: 13, LAMP: 14, PAVE: 15, SHUTTER: 16, FAR: 17, BALL: 18, METAL: 19, STEAM: 20, FOLK: 21};
 const STRIDE = 32;
 
 export function rng(seed) { let a = seed | 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ a >>> 15, a | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -69,7 +71,7 @@ export class Mesh {
 
 /** Paints shop signs, posters and shop interiors into one texture. Returns {canvas, at(name) -> uv rectangle}. */
 export function signs(fonts) {
-  const W = 2048, H = 2048, canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const g = canvas.getContext('2d'), map = {}; let x = 0, y = 0, row = 0; const r = rng(5);
+  const W = 2048, H = 2560, canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const g = canvas.getContext('2d'), map = {}; let x = 0, y = 0, row = 0; const r = rng(5);
   const cell = (name, w, h, draw) => {
     if (x + w > W) { x = 0; y += row + 6; row = 0; } if (y + h > H) throw Error('sign texture is full');
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); draw(w, h); g.restore(); map[name] = [(x + 1) / W, (y + 1) / H, (x + w - 1) / W, (y + h - 1) / H]; x += w + 6; row = Math.max(row, h);
@@ -78,7 +80,7 @@ export function signs(fonts) {
   const wear = (w, h, k = 1) => { for (let i = 0; i < w * h / 900 * k; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '40,25,10' : '255,245,220'},${0.03 + r() * 0.07})`; g.fillRect(r() * w, r() * h, 2 + r() * 30, 1 + r() * 5); } const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(255,240,200,.12)'); v.addColorStop(1, 'rgba(60,30,10,.22)'); g.fillStyle = v; g.fillRect(0, 0, w, h); };
   const board = (name, big, small, bg, fg, sub = '#fff6dc', edge = null, font = fonts.big) => cell(name, 506, 122, (w, h) => {
     g.fillStyle = bg; g.fillRect(0, 0, w, h); if (edge) { g.strokeStyle = edge; g.lineWidth = 7; g.strokeRect(7, 7, w - 14, h - 14); }
-    g.textAlign = 'center'; g.textBaseline = 'middle'; fit(big, w - 50, small ? 72 : 88, font); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillText(big, w / 2 + 3, (small ? h * 0.43 : h * 0.54) + 4); g.fillStyle = fg; g.fillText(big, w / 2, small ? h * 0.43 : h * 0.54);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; const tall = /[ẤẦẾỀỐỒ]/.test(big), y0 = h * (small ? tall ? 0.49 : 0.43 : 0.54); fit(big, w - 50, small ? tall ? 56 : 72 : 88, font); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillText(big, w / 2 + 3, y0 + 4); g.fillStyle = fg; g.fillText(big, w / 2, y0);   // two accents need headroom
     if (small) { fit(small, w - 70, 27, fonts.text, 'italic 700'); g.fillStyle = sub; g.fillText(small, w / 2, h * 0.83); } wear(w, h);
   });
   board('pho', 'PHỞ BÒ', 'TÁI • NẠM • GẦU • GÂN', '#b4261d', '#ffe26a', '#fff3cf', '#ffd45c'); board('banhmi', 'BÁNH MÌ', 'NÓNG GIÒN • ĐẶC BIỆT', '#f2b233', '#a81f16', '#5b2410', '#a81f16');
@@ -87,9 +89,13 @@ export function signs(fonts) {
   board('comtam', 'CƠM TẤM', 'SƯỜN • BÌ • CHẢ', '#d94f1e', '#fff3c4', '#ffe26a'); board('thuoc', 'NHÀ THUỐC', 'TẬN TÂM • 24/7', '#eef6ee', '#157a4a', '#c2281f', '#157a4a');
   board('vai', 'MAY ĐO ÁO DÀI', 'NHẬN MAY LẤY NHANH', '#8c1f4d', '#ffd9e4', '#ffe9b8', '#e7a93f'); board('che', 'CHÈ BA MÀU', 'SINH TỐ • NƯỚC MÍA', '#f7d7dd', '#b51d5c', '#14724f'); board('bun', 'BÚN CHẢ', 'NEM CUA BỂ', '#20452f', '#ffe26a', '#ffffff', '#e0b04a');
   board('dientu', 'ĐIỆN NƯỚC', 'SỬA CHỮA TẠI NHÀ', '#16324f', '#ffffff', '#8fe3ff'); board('sach', 'NHÀ SÁCH', 'VĂN PHÒNG PHẨM', '#fff4d6', '#1a5a7d', '#c2281f', '#1a5a7d'); board('hoa', 'HOA TƯƠI', 'CÔ LAN', '#f7f2e4', '#c43b6b', '#2f7d4a');
-  board('khuvh', 'KHU PHỐ VĂN HÓA', 'PHƯỜNG 7', '#c9251c', '#ffe26a', '#ffe26a', '#ffe26a'); board('giai', 'PICKLEBALL ĐƯỜNG PHỐ', 'GIẢI KHU PHỐ • VÀO CỬA TỰ DO', '#0f6f69', '#fff3cf', '#ffd45c', '#ffd45c');
+  board('khuvh', 'THÔN LẦM', 'LÀNG VĂN HÓA', '#c9251c', '#ffe26a', '#ffe26a', '#ffe26a'); board('giai', 'PICKLEBALL THÔN LẦM', 'VÀO CỬA TỰ DO', '#0f6f69', '#fff3cf', '#ffd45c', '#ffd45c');
+  board('cong', 'THÔN LẦM', 'LÀNG VĂN HÓA', '#b8302a', '#ffe26a', '#fff3cf', '#ffd45c');
+  cell('bang', 1560, 224, (w, h) => { g.fillStyle = '#c9251c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd45c'; g.lineWidth = 7; g.strokeRect(10, 10, w - 20, h - 20); g.textAlign = 'center'; g.textBaseline = 'middle'; fit(BANNER, w - 120, 126, fonts.big); g.fillStyle = 'rgba(70,5,5,.55)'; g.fillText(BANNER, w / 2 + 5, h / 2 + 27); g.fillStyle = '#ffe26a'; g.fillText(BANNER, w / 2, h / 2 + 21); wear(w, h, 0.4); });
+  const card = (name, text, bg, fg) => cell(name, 288, 148, (w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = fg; g.lineWidth = 7; g.strokeRect(9, 9, w - 18, h - 18); g.textAlign = 'center'; g.textBaseline = 'middle'; fit(text, w - 46, 92, fonts.big); g.fillStyle = fg; g.fillText(text, w / 2, h / 2 + 5); });
+  card('chao', 'XIN CHÀO', '#fff6dc', '#c9251c'); card('colen', 'CỐ LÊN!', '#ffe26a', '#14724f'); card('thon', 'THÔN LẦM', '#fff6dc', '#0f6f69'); card('nam', '2026', '#ffe26a', '#c9251c');
   const upright = (name, text, bg, fg) => cell(name, 118, 430, (w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = fg; g.lineWidth = 5; g.strokeRect(7, 7, w - 14, h - 14); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const parts = [...text.split(' ')]; const s = (h - 40) / parts.length; parts.forEach((t, i) => { fit(t, w - 26, Math.min(74, s * 0.85), fonts.big); g.fillText(t, w / 2, 24 + s * (i + 0.52)); }); wear(w, h); });
-  upright('vpho', 'PHỞ BÒ GÀ BÚN', '#c2281f', '#ffe26a'); upright('vcafe', 'CÀ PHÊ VÕNG', '#1f4f35', '#ffe9b8'); upright('vkara', 'KA RA O KÊ', '#5b1f7d', '#ffd9f4'); upright('vnha', 'NHÀ NGHỈ 24H', '#16324f', '#8fe3ff'); upright('vnail', 'NAIL TÓC SPA', '#f7d7dd', '#b51d5c');
+  upright('cau1', 'LÀNG VĂN HÓA', '#b8302a', '#ffe26a'); upright('cau2', 'XÓM NHỎ VUI KHỎE', '#b8302a', '#ffe26a'); upright('vpho', 'PHỞ BÒ GÀ BÚN', '#c2281f', '#ffe26a'); upright('vcafe', 'CÀ PHÊ VÕNG', '#1f4f35', '#ffe9b8'); upright('vkara', 'KA RA O KÊ', '#5b1f7d', '#ffd9f4'); upright('vnha', 'NHÀ NGHỈ 24H', '#16324f', '#8fe3ff'); upright('vnail', 'NAIL TÓC SPA', '#f7d7dd', '#b51d5c');
   // shop interiors
   const inside = (name, back, draw) => cell(name, 330, 290, (w, h) => { const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, back[0]); v.addColorStop(1, back[1]); g.fillStyle = v; g.fillRect(0, 0, w, h); draw(w, h); const e = g.createLinearGradient(0, 0, 0, h); e.addColorStop(0, 'rgba(10,8,12,.5)'); e.addColorStop(0.4, 'rgba(10,8,12,.05)'); e.addColorStop(1, 'rgba(10,8,12,.3)'); g.fillStyle = e; g.fillRect(0, 0, w, h); });
   const goods = ['#d9432f', '#f0b83a', '#2f8f6b', '#e8e2cf', '#3a6fb0', '#e88aa8', '#7a4a2a', '#f4f0e0'];
@@ -130,7 +136,7 @@ export function buildStreet(atlas) {
   for (const end of [-1, 1]) for (let layer = 0; layer < 3; layer++) {
     const z = end * (150 + layer * 45), col = [hex(0x6f9a86), hex(0x7fa7ad), hex(0x9dbccb)][layer]; let last = null;
     for (let i = -24; i <= 24; i++) { const x = i * 11, h = 9 + layer * 12 + 9 * Math.sin(i * 0.41 + layer * 2 + end) + 5 * Math.sin(i * 1.13 + layer); if (last) { const a = [last[0], -2, z], b = [x, -2, z], c = [x, h, z], d = last; end < 0 ? m.quad(a, b, c, d, col, A.FAR) : m.quad(b, a, d, c, col, A.FAR); } last = [x, h, z]; }
-    if (layer === 0) for (let i = 0; i < 26; i++) { const x = -120 + i * 9.6 + r() * 5, w = 4 + r() * 5, h = 10 + r() * 20; m.box(x, -1, z * 0.8 - 3, x + w, h, z * 0.8 + 3, mix(pick(PAINT), hex(0x9dbccb), 0.55), A.FAR); }
+    if (layer === 0) for (let i = 0; i < 26; i += 3) { const x = -120 + i * 9.6 + r() * 5, w = 4 + r() * 5, h = 8 + r() * 9; m.box(x, -1, z * 0.8 - 3, x + w, h, z * 0.8 + 3, mix(pick(PAINT), hex(0x9dbccb), 0.55), A.FAR); }
   }
 
   // ground: road, gutter, curb, pavement
@@ -144,18 +150,19 @@ export function buildStreet(atlas) {
   for (const e of [-1, 1]) { const z = e * Z; m.quad([-80, -0.02, z + (e > 0 ? 60 : 0)], [80, -0.02, z + (e > 0 ? 60 : 0)], [80, -0.02, z - (e > 0 ? 0 : 60)], [-80, -0.02, z - (e > 0 ? 0 : 60)], hex(0x8c9a6c), A.PLAIN); m.box(-40, 0, z + e * 9, 40, 1.1, z + e * 9.4, hex(0xd9b87c), A.WALL, 2); }
 
   const shops = {'-1': ['cafe', 'taphoa', 'pho', 'hottoc', 'vai', 'sach', 'comtam', 'dientu', 'hoa', 'thuoc'], '1': ['banhmi', 'bun', 'suaxe', 'che', 'thuoc', 'taphoa', 'cafe', 'hoa', 'pho', 'sach']};
+  const extra = village(m, atlas, {leaf, plant, wire, ROAD, CURB}), garden = (z, k) => Math.abs(z) > 19 ? k % 2 === 1 : k % 3 === 1;
   const near = {'-1': -7.6, '1': -7.6};
   for (const s of [-1, 1]) {
     let z = near[s], k = 0;
-    while (z < 62) { const w = 3.9 + r() * 1.3; house(s, z, z + w, k, shops[s][k % 10], k); z += w + 0.02; k++; }
+    while (z < 62) { const w = 3.9 + r() * 1.3; garden(z, k) ? extra.garden(s, z, z + w, k >> 1) : house(s, z, z + w, k, shops[s][k % 10], k); z += w + 0.02; k++; }
     z = near[s];
-    while (z > -64) { const w = 3.9 + r() * 1.3; house(s, z - w, z, k, shops[s][k % 10], k); z -= w + 0.02; k++; }
+    while (z > -64) { const w = 3.9 + r() * 1.3; garden(z, k) ? extra.garden(s, z - w, z, k >> 1) : house(s, z - w, z, k, shops[s][k % 10], k); z -= w + 0.02; k++; }
   }
 
   function house(s, z0, z1, k, shop, id) {
     // local frame: along = position on the facade, out = towards the road
     const X = out => s * (FRONT - out), w = z1 - z0, mid = (z0 + z1) / 2, near = Math.abs(mid) < 24, wall = pick(PAINT), trim = r() < 0.5 ? CREAM : shade(wall, 1.16), dark = shade(wall, 0.72);
-    const low = s < 0 && Math.abs(mid + 2) < 13;                            // keep the sunny side low so the court gets light
+    const low = s < 0 && Math.abs(mid + 2) < 13 || Math.abs(mid) > 19;                            // keep the sunny side low so the court gets light
     const floors = low ? (r() < 0.45 ? 1 : 2) : 2 + (r() * 2.6 | 0), G = 3.5, F = 3.05, top = G + (floors - 1) * F, back = 9;
     // a panel on the facade, facing the road
     const face = (a0, a1, y0, y1, out, col, mat, uv, extra) => s < 0 ? m.quad([X(out), y0, a1], [X(out), y0, a0], [X(out), y1, a0], [X(out), y1, a1], col, mat, uv, extra) : m.quad([X(out), y0, a0], [X(out), y0, a1], [X(out), y1, a1], [X(out), y1, a0], col, mat, uv, extra);
@@ -237,7 +244,7 @@ export function buildStreet(atlas) {
     for (const e of [-1, 1]) { t([[0.38, 1.03, e * 0.25], [0.36, 1.2, e * 0.3]], 0.008, INKY, A.METAL, 3); m.ball(...p(0.36, 1.22, e * 0.31), 0.05, INKY, A.METAL, 6, 0.7); } t([[-0.75, 0.3, 0.14], [-0.25, 0.27, 0.14]], 0.045, hex(0x8a8f92), A.METAL, 6); t([[-0.1, 0.25, -0.1], [-0.15, 0.02, -0.2]], 0.015, INKY, A.METAL, 3);
   }
   const bikes = [0xc9281f, 0x2a63a8, 0x1f7f6d, 0xe9e2cc, 0x26262b, 0xe0902c].map(hex);
-  for (const s of [-1, 1]) for (let z = -52; z < 52; z += 0.78) { const zone = Math.sin(z * 0.23 + s) + Math.sin(z * 0.61 + s * 2); if (zone > 0.75 && !(Math.abs(z) < 5.4) && r() < 0.9) scooter(s * 7.75, z, s < 0 ? 0.25 + r() * 0.12 : Math.PI - 0.25 - r() * 0.12, pick(bikes)); }
+  for (const s of [-1, 1]) for (let z = -52; z < 52; z += 0.78) { const zone = Math.sin(z * 0.23 + s) + Math.sin(z * 0.61 + s * 2); if (zone > 0.75 && !(Math.abs(z) < 15) && r() < 0.9) scooter(s * 7.75, z, s < 0 ? 0.25 + r() * 0.12 : Math.PI - 0.25 - r() * 0.12, pick(bikes)); }
 
   // trees on the pavement; a flame tree in bloom near the court
   function tree(x, z, h, spreadR, leafs, blossoms = 0, seed = 1) {
@@ -256,7 +263,7 @@ export function buildStreet(atlas) {
 
   // power poles with the usual tangle
   const poles = []; for (let z = -61.5; z < 70; z += 17.6) poles.push(z);
-  const wire = (a, b, sag, rad, col = INKY) => { const p = []; for (let i = 0; i <= 8; i++) { const k = i / 8; p.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k), a[2] + (b[2] - a[2]) * k]); } m.tube(p, rad, col, A.PLAIN, 3); };
+  function wire(a, b, sag, rad, col = INKY) { const p = []; for (let i = 0; i <= 8; i++) { const k = i / 8; p.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k), a[2] + (b[2] - a[2]) * k]); } m.tube(p, rad, col, A.PLAIN, 3); }
   for (const s of [-1, 1]) { const x = s * 7.15; poles.forEach((z0, i) => { const z = z0 + (s > 0 ? 6 : 0);
     m.lathe(x, CURB, z, [[0.17, 0], [0.105, 8.6], [0, 8.6]], hex(0xb5afa3), A.WALL, 8, 1, 1, 1); for (const y of [8.1, 7.3]) m.box(x - 0.85, y, z - 0.05, x + 0.85, y + 0.1, z + 0.05, hex(0x6f6a62), A.METAL); for (const [q, y] of [[-0.8, 8.2], [-0.4, 8.2], [0.4, 8.2], [0.8, 8.2]]) m.lathe(x + q, y, z, [[0.03, 0], [0.05, 0.05], [0.03, 0.1], [0.05, 0.14], [0, 0.18]], hex(0xe8dcc8), A.WALL, 6);
     if (i % 3 === 1) { m.lathe(x + s * 0.42, 5.8, z, [[0.02, 0], [0.3, 0.02], [0.32, 0.8], [0.02, 0.9]], hex(0x8c9693), A.METAL, 10); } m.box(x - 0.2, 4.4, z - 0.28, x + 0.12, 5.1, z - 0.1, hex(0x7d8a86), A.METAL); m.box(x - 0.16, 3.4, z + 0.1, x + 0.16, 3.85, z + 0.24, hex(0xcfd2c8), A.METAL);
@@ -268,7 +275,7 @@ export function buildStreet(atlas) {
 
   // pennants over the court, banners at both ends
   const penn = [0xd8432f, 0xf2b233, 0x1f8f7d, 0xf5ecd4, 0x2a63a8].map(hex);
-  for (const [z, h] of [[-9.6, 5.7], [-14, 6], [9.8, 5.9], [15, 6.1]]) { const a = [-7.1, h, z], b = [7.1, h, z + 1]; wire(a, b, 0.7, 0.01, hex(0x5a4a3a)); for (let i = 1; i < 26; i++) { const k = i / 26, x = a[0] + (b[0] - a[0]) * k, y = h - 0.7 * 4 * k * (1 - k), zz = z + k, c = penn[i % 5], n = m.vertex(x - 0.17, y, zz, 0, 0, 1, c, A.FLAG, 0, 0, 2); m.vertex(x + 0.17, y, zz, 0, 0, 1, c, A.FLAG, 0, 0, 2); m.vertex(x, y - 0.44, zz, 0, 0, 1, c, A.FLAG, 0.5, 1, 2); m.tri(n, n + 2, n + 1); if (i % 2) m.ball(x + 0.14, y - 0.07, zz, 0.055, hex(0xffe0a0), A.LAMP, 6); } }
+  for (const [z, h] of [[-11.2, 5.7], [-15, 6], [10.4, 5.9], [15, 6.1]]) { const a = [-7.1, h, z], b = [7.1, h, z + 1]; wire(a, b, 0.7, 0.01, hex(0x5a4a3a)); for (let i = 1; i < 26; i++) { const k = i / 26, x = a[0] + (b[0] - a[0]) * k, y = h - 0.7 * 4 * k * (1 - k), zz = z + k, c = penn[i % 5], n = m.vertex(x - 0.17, y, zz, 0, 0, 1, c, A.FLAG, 0, 0, 2); m.vertex(x + 0.17, y, zz, 0, 0, 1, c, A.FLAG, 0, 0, 2); m.vertex(x, y - 0.44, zz, 0, 0, 1, c, A.FLAG, 0.5, 1, 2); m.tri(n, n + 2, n + 1); if (i % 2) m.ball(x + 0.14, y - 0.07, zz, 0.055, hex(0xffe0a0), A.LAMP, 6); } }
   for (const e of [-1, 1]) for (let i = -2; i <= 2; i++) { const x = i * 2.42, z = e * 12.3, bar = hex(0xe9e4d6); m.box(x - 1.12, 0.12, z - 0.03, x + 1.12, 0.98, z + 0.03, i & 1 ? hex(0x0f6f69) : hex(0xb8342a), A.WALL, 1); for (const q of [-1.14, 1.14]) { m.box(x + q - 0.03, 0, z - 0.05, x + q + 0.03, 1.06, z + 0.05, bar, A.METAL); m.box(x + q - 0.04, 0, z - 0.3, x + q + 0.04, 0.05, z + 0.3, bar, A.METAL); }
     const uv = atlas.at(i & 1 ? 'khuvh' : 'giai'); m.quad([x - 1.08, 0.3, z + 0.035], [x + 1.08, 0.3, z + 0.035], [x + 1.08, 0.82, z + 0.035], [x - 1.08, 0.82, z + 0.035], [255, 255, 255], A.ATLAS, uv); m.quad([x + 1.08, 0.3, z - 0.035], [x - 1.08, 0.3, z - 0.035], [x - 1.08, 0.82, z - 0.035], [x + 1.08, 0.82, z - 0.035], [255, 255, 255], A.ATLAS, uv); }
 
@@ -287,6 +294,8 @@ export function buildStreet(atlas) {
   m.box(6.1, 0, 1.35, 6.5, 0.78, 1.95, hex(0x8a5b34), A.WALL); m.lathe(6.3, 0.78, 1.65, [[0.12, 0], [0.14, 0.2], [0.13, 0.32], [0.05, 0.38]], hex(0xd8d2c0), A.WALL, 10); { const x = 6.05; m.quad([x, 0.1, 1.9], [x, 0.1, 1.4], [x + 0.05, 0.74, 1.4], [x + 0.05, 0.74, 1.9], [255, 255, 255], A.ATLAS, atlas.at('menu')); }
   // big parasols over the tea stands
   for (const [x, z, c] of [[6.15, 1.7, 0xd8432f], [-6.2, 0.6, 0x1f7f9b]]) { m.tube([[x, 0, z], [x, 2.7, z]], 0.025, hex(0xe6e0d0), A.METAL, 5); m.lathe(x, 2.25, z, [[1.25, 0], [1.22, 0.06], [0.7, 0.38], [0.02, 0.6]], hex(c), A.AWNING, 16, 1, 1, 1); m.lathe(x, 0, z, [[0.3, 0], [0.3, 0.12], [0.05, 0.14]], hex(0x9a978c), A.WALL, 10); }
+
+  crowd(m, atlas, {ROAD, CURB});
 
   // net: posts, tape and mesh
   for (const s of [-1, 1]) { m.lathe(s * 3.353, 0, 0, [[0.045, 0], [0.045, 0.94], [0, 0.96]], INKY, A.METAL, 8); m.box(s * 3.353 - 0.05, 0, -0.32, s * 3.353 + 0.05, 0.05, 0.32, INKY, A.METAL); }

@@ -47,14 +47,13 @@ def main():
     n, k = struct.unpack('<2I', mesh[:8]); assert len(mesh) == 8 + 26 * n + 16 * k
     save('kids.bin', mesh); save('kids-index.bin', triangles[:141732 * 2])
     glsl = shaders(next(c for name, c in parts if c[:4] == b'\0BTS' and b'fn droppedBag' in c))
-    pick = lambda *words: next(s for s in glsl if all(w in s for w in words))
     vertex = [s for s in glsl if 'Skeletons_block_1Vertex' in s and 'gl_Position' in s]
     out = [s for s in vertex if '_vs2fs_location0' in s]
     save('kids.json', json.dumps({
         'shadow': next(s for s in vertex if '_vs2fs_location0' not in s),
         'line': next(s for s in out if '_vs2fs_location5' not in s or len(s) > 66000),
         'paint': next(s for s in out if len(s) < 66000),
-        'lineInk': pick('Lens_block_0Fragment', 'canopy', 'INK').strip() if 0 else min((s for s in glsl if '_fs2p_location0' in s), key=len),
+        'lineInk': min((s for s in glsl if '_fs2p_location0' in s), key=len),
         'paintInk': max((s for s in glsl if '_fs2p_location0' in s), key=len)}).encode())
     for name, file in (('Park', 'sky-day.jpg'), ('Floodlit', 'sky-night.jpg')):
         im = Image.open(io.BytesIO(first[name])).convert('RGB').crop((330, 0, 830, 290)); b = io.BytesIO(); im.save(b, 'JPEG', quality=92); save(file, b.getvalue())
