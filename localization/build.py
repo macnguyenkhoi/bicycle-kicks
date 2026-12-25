@@ -23,6 +23,23 @@ OVERRIDES = {('BACK', 666, 2): 'LÙI'}   # here BACK is a stick direction, not t
 # code that uses the text gets the new value.
 LAYOUT = [('WINS!', 165, 150), ('WINS!', 190, 145), ('WINS!', 56, 72),   # sizes and half the line gap of the result banner
           ('FREE PRACTICE', -7.2, -8.4), ('GOALS', 6, 7.4)]     # line positions in the free practice label
+# On-screen stick and buttons: the original shows them only while a finger is down, so a phone
+# starts a match with no visible controls. Keep the buttons shown, and rest a fainter stick in the
+# corner. "pad" fields: 0/8 width and height, 16 stick radius, 32 finger on the stick (-1 none),
+# 40/48 stick centre, 56/64 knob, 72 running, 80 pop-in, 88 fade-out, 144 pressed buttons, 168 mirrored.
+FADE = 'get 1; get 1; load 88; get 2; num 0.2; div; add; num 1; min; store 88'
+TOUCH = [
+    ('load32 144; int 0; ne; end; tee 5; if f64; get 2', 'load32 144; int 1; or; end; tee 5; if f64; get 2'),
+    (FADE, """get 1; load 88; num 1; ge; if f64; num 1; else; get 2; num 9; mul; num 1; min; end; set 18
+        get 1; get 1; load 88; get 2; num 0.2; div; add; num 0.5; min; store 88
+        get 1; get 1; load 40; get 1; load 16; num 1.75; mul; get 1; load 0; get 1; load 16; num 1.75; mul; sub
+        get 1; load8 168; eqz; select; get 1; load 40; sub; get 18; mul; add; store 40
+        get 1; get 1; load 48; get 1; load 8; get 1; load 16; num 2; mul; sub; get 1; load 48; sub; get 18; mul; add; store 48
+        get 1; get 1; load 56; num 1; get 18; sub; mul; store 56
+        get 1; get 1; load 64; num 1; get 18; sub; mul; store 64
+        get 1; int 0; store32 72; get 1; num 1; store 80"""),
+    ('get 2; load 88; num 0.2; mul', 'get 2; load 88; num 0.4; mul'),     # no spark lines around the resting stick
+]
 CUE = ('PASS', 'ĐÂY')                   # speech bubble over a teammate asking for the ball
 NODES = ('QUICK PLAY', 'LOCAL 2P', 'ONLINE', 'TRAINING', 'FREE PRACTICE')   # the script finds these menu nodes by label
 
@@ -83,6 +100,23 @@ def constants(code, start, end):
             else: r.u(); r.u()
         else: assert op <= 0x1b or 0x45 <= op <= 0xc4 or op == 0xd1, hex(op)
     assert r.p == end
+
+def assemble(text):
+    """Bytes of the few instructions that TOUCH uses."""
+    plain = {'else': 0x05, 'end': 0x0b, 'select': 0x1b, 'eqz': 0x45, 'ne': 0x47, 'ge': 0x66, 'or': 0x72,
+             'add': 0xa0, 'sub': 0xa1, 'mul': 0xa2, 'div': 0xa3, 'min': 0xa4}
+    local = {'get': 0x20, 'set': 0x21, 'tee': 0x22}
+    memory = {'load32': (0x28, 2), 'load': (0x2b, 3), 'load8': (0x2d, 0), 'store32': (0x36, 2), 'store': (0x39, 3)}
+    out = b''
+    for op, *arg in (part.split() for part in text.replace('\n', ';').split(';') if part.strip()):
+        if op in plain: out += bytes([plain[op]])
+        elif op in local: out += bytes([local[op]]) + uleb(int(arg[0]))
+        elif op in memory: out += bytes(memory[op]) + uleb(int(arg[0]))
+        elif op == 'if': out += b'\x04' + (b'\x7c' if arg else b'\x40')
+        elif op == 'int': out += b'\x41' + sleb(int(arg[0]))
+        elif op == 'num': out += b'\x44' + struct.pack('<d', float(arg[0]))
+        else: raise ValueError(op)
+    return out
 
 def translate_module(wasm, table):
     r = Reader(wasm, 8); sections = []
@@ -145,11 +179,15 @@ def translate_module(wasm, table):
     for text, old, new in LAYOUT:
         at = uses[text][-1]; p = code.index(b'\x44' + struct.pack('<d', old), at); assert p - at < 400, text
         code[p+1:p+9] = struct.pack('<d', new)
-    todo = sorted(edits + [(at, size, base) for at, size in heap]); out = bytearray(uleb(len(bodies)))
+    todo = [(at, size, sleb(v)) for at, size, v in edits + [(at, size, base) for at, size in heap]]
+    for old, new in TOUCH:
+        old, new = assemble(old), assemble(new); assert code.count(old) == 1, (code.count(old), old)
+        todo.append((code.index(old), len(old), new))
+    todo.sort(); out = bytearray(uleb(len(bodies)))
     for start, end in bodies:           # a new address may need more bytes than the old one
         body = bytearray(); p = start
         while todo and todo[0][0] < end:
-            at, size, v = todo.pop(0); body += code[p:at] + sleb(v); p = at + size
+            at, size, new = todo.pop(0); body += code[p:at] + new; p = at + size
         body += code[p:end]; out += uleb(len(body)) + body
     assert not todo; sec[10][:] = out
     segs.append((HEAP_BASE, pool))
